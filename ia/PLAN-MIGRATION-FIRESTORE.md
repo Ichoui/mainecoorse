@@ -58,6 +58,12 @@ Créer `ia/exports/` à cette étape et l’ignorer dans Git avant d’y écrire
 - Exporter toutes les lignes et colonnes des tables applicatives depuis PostgreSQL dans un même instantané cohérent, avec un compte ou une transaction en lecture seule. Cet export fournit les données masquées par le drapeau, les ID de `recetteArticle` et de `courses`, les valeurs stockées dans `recettes.articlesList`, ainsi que les éventuelles entrées sans représentation HTTP.
 - Inscrire au manifeste les comptages réels, la couverture des IDs et des relations, les fichiers disponibles et les écarts entre SQL et API. Les estimations de 50 recettes et 200 articles servent de repères.
 
+### Exports réalisés
+
+`node ia/export-postgres.cjs` enregistre l’instantané PostgreSQL et ses séquences. `node ia/export-brave.cjs` enregistre les requêtes GET depuis un profil Brave temporaire via DevTools. Les 12 captures, variantes de drapeau comprises, ont répondu HTTP 200.
+
+Le catalogue courant expose 220 des 260 articles et 60 des 65 recettes. La variante articles `qcoccitan` expose les 260 articles. L’instantané PostgreSQL contient 586 lignes au total. Les fichiers d’export et leurs manifestes restent dans `ia/exports/`, ignoré par Git.
+
 ## 3. Importer l’intégralité dans Firestore
 
 - Partir d’une collection par table pour les huit modèles recensés. Convertir chaque clé primaire en ID de document déterministe et conserver sa valeur numérique dans les données et les réponses API. Garder les quantités, les références, les valeurs nulles, les tableaux, l’ordre des tableaux stockés et chaque ligne distincte. Conserver `recettes.articlesList` à l’import et reconstruire sa projection HTTP à partir de `recetteArticle` et des articles comme aujourd’hui.
