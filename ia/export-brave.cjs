@@ -101,13 +101,7 @@ async function capture(browser, origin, api) {
   }))`);
 }
 
-async function main() {
-  const config = parse(await readFile(join(__dirname, '../apps/front/environments/.env.production')));
-  const origin = process.env.MIGRATION_FRONT_URL ?? 'https://mainecoorse.web.app';
-  const api = process.env.MIGRATION_API_URL ?? new URL(config.VITE_PREFIX, config.VITE_HOST).href;
-  const output = process.env.MIGRATION_API_OUTPUT ?? 'api';
-  if (!/^[\w-]+$/.test(output)) throw new Error('Nom de dossier de capture invalide');
-
+async function withBrave(operation) {
   const profile = await mkdtemp(join(tmpdir(), 'mainecoorse-brave-'));
   const executable = process.env.BRAVE_EXECUTABLE ?? '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
   const browserProcess = spawn(executable, [
@@ -123,24 +117,7 @@ async function main() {
     ]);
     const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
     browser = await connect(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
-    const responses = await capture(browser, origin, api);
-    const exportsDir = join(__dirname, 'exports');
-    await mkdir(exportsDir, { recursive: true, mode: 0o700 });
-    const apiDir = await mkdtemp(join(exportsDir, '.api-'));
-    const manifest = [];
-
-    for (const response of responses) {
-      const file = response.route.replaceAll(/[^\w-]+/g, '_') + '.json';
-      await writeFile(join(apiDir, file), JSON.stringify(response, null, 2) + '\n', { mode: 0o600 });
-      manifest.push({ route: response.route, status: response.status, file });
-    }
-    const observed = [...browser.observed.entries()].filter(([url]) => url.startsWith(api));
-    await writeFile(join(apiDir, 'manifest.json'), JSON.stringify({ origin, api, manifest, observed }, null, 2) + '\n', {
-      mode: 0o600,
-    });
-    await rename(apiDir, join(exportsDir, output));
-    console.log(JSON.stringify(manifest));
-    if (responses.some(response => response.status < 200 || response.status >= 300)) process.exitCode = 1;
+    return await operation(browser);
   } finally {
     browser?.socket.close();
     if (browserProcess.pid && browserProcess.exitCode === null) {
@@ -152,7 +129,41 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+async function main() {
+  const config = parse(await readFile(join(__dirname, '../apps/front/environments/.env.production')));
+  const origin = process.env.MIGRATION_FRONT_URL ?? 'https://mainecoorse.web.app';
+  const api = process.env.MIGRATION_API_URL ?? new URL(config.VITE_PREFIX, config.VITE_HOST).href;
+  const output = process.env.MIGRATION_API_OUTPUT ?? 'api';
+  if (!/^[\w-]+$/.test(output)) throw new Error('Nom de dossier de capture invalide');
+
+  const { responses, observed } = await withBrave(async browser => {
+    const responses = await capture(browser, origin, api);
+    const observed = [...browser.observed.entries()].filter(([url]) => url.startsWith(api));
+    return { responses, observed };
+  });
+  const exportsDir = join(__dirname, 'exports');
+  await mkdir(exportsDir, { recursive: true, mode: 0o700 });
+  const apiDir = await mkdtemp(join(exportsDir, '.api-'));
+  const manifest = [];
+
+  for (const response of responses) {
+    const file = response.route.replaceAll(/[^\w-]+/g, '_') + '.json';
+    await writeFile(join(apiDir, file), JSON.stringify(response, null, 2) + '\n', { mode: 0o600 });
+    manifest.push({ route: response.route, status: response.status, file });
+  }
+  await writeFile(join(apiDir, 'manifest.json'), JSON.stringify({ origin, api, manifest, observed }, null, 2) + '\n', {
+    mode: 0o600,
+  });
+  await rename(apiDir, join(exportsDir, output));
+  console.log(JSON.stringify(manifest));
+  if (responses.some(response => response.status < 200 || response.status >= 300)) process.exitCode = 1;
+}
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { withBrave };

@@ -94,3 +94,11 @@ La Cloud Function est préparée pour Node.js 22, version déjà déclarée à l
 - Utiliser l’instantané déjà rapproché à l’import. Le projet est inactif, donc la bascule ne prévoit ni pause applicative, ni deuxième export, ni synchronisation d’écarts.
 - Faire les essais ponctuels dans Brave sur les articles, recettes et ingrédients, le calendrier, les courses et leur synchronisation, les notes et les réglages. Réserver les essais d’écriture à un environnement isolé et vérifier que la nouvelle version démarre et répond sans configuration PostgreSQL.
 - Basculer la fonction vers Firestore. Conserver l’ancienne version et l’export final pour la reprise. Un retour à l’ancienne version après ouverture des écritures exige d’abord de préserver et de rapprocher les changements Firestore. Garder les exports localement le temps de la migration et les retirer une fois la bascule confirmée.
+
+### Bascule terminée
+
+La révision `mc-00036-gaj` est active et reçoit tout le trafic de la fonction `mc`. Elle tourne sur Node.js 22 et sa configuration déployée ne contient aucune variable `DB_*`. La révision précédente est `mc-00035-map`.
+
+Les 12 captures Brave après déploiement correspondent aux réponses d’origine pour le statut HTTP, le type de contenu et les données, ordre des listes compris. Les pages Articles, Recettes, Calendrier, Courses et Notes appellent l’API déployée avec succès. Deux sessions Brave ont établi l’abonnement Firestore des courses. Les écritures et la protection des relations ont été vérifiées depuis Brave avec l’émulateur isolé.
+
+L’export SQL d’origine, les captures API et le rapport d’import restent dans `ia/exports/` pour la reprise. L’instantané d’origine a suffi à la bascule et PostgreSQL est resté intact.
