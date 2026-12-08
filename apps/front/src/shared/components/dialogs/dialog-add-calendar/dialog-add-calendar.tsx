@@ -17,7 +17,7 @@ import { useFormik } from 'formik';
 import { ManageQuantity } from '@components/manage-quantity/manage-quantity';
 import { axiosUrl, configAxios } from '@shared/hooks/axios.config';
 import { SnackbarContext } from '@app/app';
-import { doc, getFirestore, setDoc } from 'firebase/firestore';
+import { notifyCoursesChanged } from '@shared/utils/firestore.utils';
 
 export const DialogAddCalendar = (props: {
   open: boolean;
@@ -78,11 +78,7 @@ export const DialogAddCalendar = (props: {
       } else {
         articles = formik.values.articles!.map(val => ({ id: val.id, quantity: Math.ceil(val.quantity * 2) / 2 }));
       }
-      promiseArray.push(upsert({ articles }, axiosUrl('courses'), 'POST'));
-      const db = getFirestore();
-      setDoc(doc(db, 'websocket', import.meta.env.DEV ? 'io.dev' : 'io'), {
-        date: new Date(),
-      });
+      promiseArray.push(upsert({ articles }, axiosUrl('courses'), 'POST').then(notifyCoursesChanged));
     }
     Promise.all(promiseArray)
       .then(() => onClose())

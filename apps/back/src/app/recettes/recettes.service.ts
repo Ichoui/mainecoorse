@@ -22,7 +22,7 @@ export class RecettesService {
 
   async postRecette(input: RecettesCreateDto): Promise<void> {
     const { label, description = null, link = null, complements = null, url = null, tags, flag, approved = null } = input;
-    await this.store.transaction(async tx => {
+    await this.store.catalogTransaction(async tx => {
       await this.recipeArticles.checkIngredients(input.articlesList, tx);
       const [id, firstLink] = await this.store.allocate(tx, [
         { collection: 'recettes', requestedId: input.id ?? undefined },
@@ -42,7 +42,7 @@ export class RecettesService {
   }
 
   async putRecette(id: number, input: RecettesUpdateDto): Promise<void> {
-    await this.store.transaction(async tx => {
+    await this.store.catalogTransaction(async tx => {
       if (!await this.store.get('recettes', id, tx)) throw new NotFoundException("Impossible d'éditer la recette");
       const recipeId = Number(id);
       const [existing] = await Promise.all([
@@ -83,7 +83,7 @@ export class RecettesService {
   }
 
   async removeRecette(id: number): Promise<void> {
-    await this.store.transaction(async tx => {
+    await this.store.catalogTransaction(async tx => {
       if (!await this.store.get('recettes', id, tx)) throw new NotFoundException('Impossible de supprimer la recette');
       const recipeId = Number(id);
       const [divers, days, links] = await Promise.all([

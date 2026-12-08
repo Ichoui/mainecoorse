@@ -17,10 +17,11 @@ import { backgroundThemeColor, headerThemeColor, themeOptions } from '@styles/th
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { SnackbarPortal } from '@components/snackbarPortal/snackbarPortal';
 import { ISnackbar } from '@shared-interfaces/items';
-import { configAxios } from '@shared/hooks/axios.config';
+import { configAxios, updateCatalogVersion } from '@shared/hooks/axios.config';
 import { PingBounce } from '@components/loaders/ping-bounce/ping-bounce';
 import { EFlags } from '@shared-interfaces/flags';
-import { initializeApp } from 'firebase/app';
+import { onSnapshot } from 'firebase/firestore';
+import { appDocument } from '@shared/utils/firestore.utils';
 
 type SnackDefaultValue = {
   snackValues: ISnackbar;
@@ -56,6 +57,12 @@ export const App = (): React.JSX.Element => {
   const [{}, fetchPing] = configAxios({ method: 'GET', url: 'ping', manual: true });
   const [{}, getFlag] = configAxios({ method: 'GET', url: 'settings/flag', manual: true });
 
+  useEffect(() => onSnapshot(appDocument('_catalog', 'current'), { includeMetadataChanges: true }, snapshot => {
+    if (snapshot.metadata.fromCache) return;
+    const version: unknown = snapshot.get('version');
+    updateCatalogVersion(typeof version === 'string' ? version : '');
+  }, error => console.warn('Suivi du catalogue indisponible', error.code)), []);
+
   const [appReady, setAppReady] = useState(false);
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -81,18 +88,6 @@ export const App = (): React.JSX.Element => {
   useEffect(() => {
     getFlag().then(e => setFlag(e.data));
   }, [flag, getFlag]);
-
-  useEffect(() => {
-    const firebaseConfig = {
-      apiKey: 'AIzaSyBZEBaWhHJw0klSitaLtNpANQUnsYSWG3M',
-      authDomain: 'mainecoorse.firebaseapp.com',
-      projectId: 'mainecoorse',
-      storageBucket: 'mainecoorse.appspot.com',
-      messagingSenderId: '298528650719',
-      appId: '1:298528650719:web:8c4333145d259444aa006a',
-    };
-    initializeApp(firebaseConfig);
-  }, []);
 
   return (
     <ThemeProvider theme={themeOptions}>

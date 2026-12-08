@@ -45,7 +45,7 @@ export class SettingsService {
   }
 
   private async update(fields: Partial<SettingsDocument>): Promise<void> {
-    await this.store.transaction(async tx => {
+    await this.store.catalogTransaction(async tx => {
       if (await this.store.get('settings', 1, tx)) tx.update(this.store.doc('settings', 1), fields);
     });
   }

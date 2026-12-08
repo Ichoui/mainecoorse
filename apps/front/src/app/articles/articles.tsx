@@ -4,10 +4,10 @@ import { ArticleTags, ItemBase } from '@shared-interfaces/items';
 import { Autocomplete, Chip, Fab, TextField } from '@mui/material';
 import { AddRounded } from '@mui/icons-material';
 import { Link, useLocation } from 'react-router-dom';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
 import { DataError } from '@components/data-error/data-error';
-import { configAxios } from '@shared/hooks/axios.config';
+import { configAxios, useCatalogRefresh } from '@shared/hooks/axios.config';
 import MapleNoResults from '/maple-no-results.png';
 import { sortItemsByLabel } from '@shared/utils/sort.utils';
 import { Loader } from '@components/loaders/loader/loader';
@@ -16,15 +16,17 @@ export const Articles = (): React.JSX.Element => {
   const [{ data, error, loading }, fetchArticles] = configAxios({
     url: 'articles',
     method: 'GET',
-    autoCancel: false,
   });
+  useCatalogRefresh(fetchArticles);
   const [articles, setArticles] = useState<ItemBase[]>([]);
   const [filteredArticles, setFilteredArticles] = useState<ItemBase[]>([]);
+  const activeFilter = useRef<(items: ItemBase[]) => ItemBase[]>(items => items);
   const location = useLocation();
 
   useEffect(() => {
-    setArticles(sortItemsByLabel(data));
-    setFilteredArticles(data);
+    const sorted = sortItemsByLabel(data) ?? [];
+    setArticles(sorted);
+    setFilteredArticles(activeFilter.current(sorted));
 
     if (location.state?.itemLabel) {
       setTimeout(() => {
@@ -39,21 +41,17 @@ export const Articles = (): React.JSX.Element => {
   // @ts-ignore
   const articlesTags = Object.values(ArticleTags);
 
-  const handleSearch = useDebouncedCallback(value => {
-    const filter = articles?.filter(f => f.label.toLowerCase().includes(value.toLowerCase()));
-    setFilteredArticles(filter.length === 0 && !value ? articles : filter);
+  const handleSearch = useDebouncedCallback((value: string) => {
+    const search = value.toLowerCase();
+    activeFilter.current = items => items.filter(item => item.label.toLowerCase().includes(search));
+    setFilteredArticles(activeFilter.current(articles));
   }, 200);
 
   const handleTags = (e: object, tags: ArticleTags[]) => {
-    const filter = articles?.reduce((acc: ItemBase[], curr: ItemBase) => {
-      tags.forEach(tag => {
-        if (curr.tags.includes(tag)) {
-          acc.push(curr);
-        }
-      });
-      return acc;
-    }, []);
-    setFilteredArticles(tags.length === 0 ? articles : filter);
+    activeFilter.current = items => tags.length
+      ? items.flatMap(item => tags.filter(tag => item.tags.includes(tag)).map(() => item))
+      : items;
+    setFilteredArticles(activeFilter.current(articles));
   };
 
   return (

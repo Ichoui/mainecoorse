@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import {
   CollectionReference,
@@ -17,17 +18,24 @@ type IdRequest = { collection: Sequence; count?: number; requestedId?: number };
 @Injectable()
 export class FirestoreStore {
   private readonly db: Firestore;
+  private readonly root: Firestore | DocumentReference;
 
   constructor() {
+    const dev = process.env.FIRESTORE_SCOPE === 'dev';
+    const local = process.env.MODE === 'DEV' || process.env.FUNCTIONS_EMULATOR === 'true';
+    if (dev !== local || (process.env.FIRESTORE_SCOPE && !dev)) {
+      throw new Error('En local, configure FIRESTORE_SCOPE=dev pour utiliser env/dev.');
+    }
     const app = getApps().length ? getApp() : initializeApp({
       projectId: process.env.GCLOUD_PROJECT ?? 'mainecoorse',
     });
     this.db = getFirestore(app);
     this.db.settings({ ignoreUndefinedProperties: true });
+    this.root = dev ? this.db.doc('env/dev') : this.db;
   }
 
   private collection<K extends Collection>(name: K): CollectionReference<FirestoreDocuments[K]> {
-    return this.db.collection(name).withConverter<FirestoreDocuments[K]>({
+    return this.root.collection(name).withConverter<FirestoreDocuments[K]>({
       toFirestore: data => data,
       fromFirestore: snapshot => snapshot.data() as FirestoreDocuments[K],
     });
@@ -77,6 +85,13 @@ export class FirestoreStore {
 
   transaction<T>(operation: (tx: Transaction) => Promise<T>): Promise<T> {
     return this.db.runTransaction(operation);
+  }
+
+  catalogTransaction(operation: (tx: Transaction) => Promise<void>): Promise<void> {
+    return this.transaction(async tx => {
+      await operation(tx);
+      tx.set(this.root.collection('_catalog').doc('current'), { version: randomUUID() });
+    });
   }
 
   async allocate(tx: Transaction, requests: IdRequest[]): Promise<number[]> {

@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tsconfigPaths from 'vite-tsconfig-paths';
@@ -22,6 +23,7 @@ export default defineConfig({
       },
       devOptions: {
         enabled: true,
+        resolveTempFolder: () => resolve(__dirname, '../../node_modules/.vite/front-pwa'),
       },
     }),
   ],

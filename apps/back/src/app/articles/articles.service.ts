@@ -26,7 +26,7 @@ export class ArticlesService {
 
   async postArticle(input: ArticlesCreateDto): Promise<void> {
     const { label, description = null, flag, url = null, tags, approved = null } = input;
-    await this.store.transaction(async tx => {
+    await this.store.catalogTransaction(async tx => {
       const [id] = await this.store.allocate(tx, [{ collection: 'articles', requestedId: input.id ?? undefined }]);
       tx.create(this.store.doc('articles', id), {
         id, label, description, flag, url, tags, approved, itemType: ItemType.ARTICLE,
@@ -35,7 +35,7 @@ export class ArticlesService {
   }
 
   async putArticle(id: number, input: ArticlesUpdateDto): Promise<void> {
-    await this.store.transaction(async tx => {
+    await this.store.catalogTransaction(async tx => {
       if (!await this.store.get('articles', id, tx)) throw new NotFoundException("Impossible d'éditer l'article");
       const { label, description, itemType, flag, url, tags, approved } = input;
       tx.update(this.store.doc('articles', id), { label, description, itemType, flag, url, tags, approved });
@@ -43,7 +43,7 @@ export class ArticlesService {
   }
 
   async removeArticle(id: number): Promise<void> {
-    await this.store.transaction(async tx => {
+    await this.store.catalogTransaction(async tx => {
       if (!await this.store.get('articles', id, tx)) throw new NotFoundException("Impossible de supprimer l'article");
 
       const articleId = Number(id);

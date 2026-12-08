@@ -9,7 +9,8 @@ import { DataError } from '@components/data-error/data-error';
 import { configAxios } from '@shared/hooks/axios.config';
 import { SnackbarContext } from '@app/app';
 import { Tumbleweed } from '@app/courses/tumbleweed/tumbleweed';
-import { doc, setDoc, getFirestore, onSnapshot } from 'firebase/firestore';
+import { onSnapshot } from 'firebase/firestore';
+import { appDocument, notifyCoursesChanged } from '@shared/utils/firestore.utils';
 
 export const Courses = () => {
   const [itemsSortedByTags, setItemsSorted] = useState<(string | CoursesArticleList[])[]>([]);
@@ -26,8 +27,7 @@ export const Courses = () => {
 
   /* Listen to any change in firestore to use websocket firebase techno */
   useEffect(() => {
-    const db = getFirestore();
-    onSnapshot(doc(db, 'websocket', import.meta.env.DEV ? 'io.dev' : 'io'), doc => {
+    return onSnapshot(appDocument('websocket', 'io'), doc => {
       if (!doc.metadata.hasPendingWrites) {
         fetchCourses().then(e => setItemsSorted(sortByTags(e.data)));
       }
@@ -53,10 +53,7 @@ export const Courses = () => {
 
   /* Emit new value to firebase */
   const cocheChanged = () => {
-    const db = getFirestore();
-    setDoc(doc(db, 'websocket', import.meta.env.DEV ? 'io.dev' : 'io'), {
-      date: new Date(),
-    });
+    return notifyCoursesChanged();
   };
 
   return (

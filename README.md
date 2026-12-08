@@ -8,11 +8,25 @@ Nest et Firebase utilisation [NESTxFIREBASE](https://reza-rahmati.medium.com/set
 
 Autre lien helpful : https://itnext.io/nx-nest-firebase-the-dream-616e8ee71920
 
-Lancer le projet avec npm les commandes basiques :
-- npm run start:front
-- npm run start:back
+## Lancer et tester
 
-Le backend utilise Firestore via Firebase Admin. Pour le lancer localement, utiliser les identifiants Google Application Default Credentials ou définir `FIRESTORE_EMULATOR_HOST` pour un émulateur.
+Active Node.js 22 avec `nvm use 22` et installe les dépendances avec `npm ci` au premier lancement.
+
+| Objectif | Commande | Données |
+| --- | --- | --- |
+| Développer avec des données persistantes | `npm run start:local` | Firestore `mainecoorse` sous `env/dev`. Quelques articles et recettes sont copiés au premier lancement. |
+| Vérifier les données de production | `npm run start:front:prod` | Aperçu en lecture seule des données à la racine. |
+| Tester dans l’émulateur | `npm run start:emulator` | Copie temporaire de l’instantané `ia/exports/sql/`. Un jeu de démonstration sert de secours. |
+
+Pour `start:local`, le backend utilise les identifiants Google locaux. Configure-les une fois avec `gcloud auth application-default login`, ou indique le chemin de ton fichier existant avec `GOOGLE_APPLICATION_CREDENTIALS` dans `apps/back/.env.dev.local`. [Authentification Google Cloud locale](https://docs.cloud.google.com/docs/authentication/set-up-adc-local-dev-environment).
+
+Pour l’émulateur, utilise la CLI Firebase et Java 21. Sur macOS, Java est disponible avec `brew install --cask temurin@21`. [Temurin 21 sur Homebrew](https://formulae.brew.sh/cask/temurin@21).
+
+Ouvre [Mainecoorse dans Brave](http://localhost:1418). En dev, ouvre une recette et vérifie ses ingrédients. Dans **Courses**, coche un article puis recharge la page. La case doit rester cochée. Tu peux aussi ouvrir **Courses** dans deux onglets pour vérifier la synchronisation.
+
+`Ctrl+C` arrête le lancement. Les changements sous `env/dev` dans Firebase persistent. L’émulateur recharge son jeu de données au prochain démarrage. [Émulateur Firestore](https://firebase.google.com/docs/emulator-suite/connect_firestore).
+
+Le navigateur conserve les réponses Articles et Recettes pendant 30 minutes, y compris après rechargement. Une modification du catalogue ou des réglages recharge les listes ouvertes dans les navigateurs connectés. Firestore transmet uniquement la version du catalogue. Les courses, le calendrier et les notes continuent de se mettre à jour directement.
 
 ## Journal de Debug GCP
 
@@ -31,21 +45,17 @@ Quand on met à jour le ./package.json, attention à bien mettre à jour **MANUE
 `ncu` pour mettre à jour les packages dépassés dans le package.json
 et terminer avec un npm install
 
-## Deploymenent
+## Déploiement
 
-Fichier de config firebase.json > https://firebase.google.com/docs/hosting/full-config?hl=fr
+Connecte la CLI avec `firebase login` si nécessaire. Choisis la commande selon le périmètre modifié. Les commandes du front et du backend construisent puis publient le composant dans le projet `mainecoorse`.
 
-Front<br>
-`npm run build:front`<br>
-`npm run firebase:deploy:front`
+- Front · `npm run firebase:deploy:front`
+- Backend · `npm run firebase:deploy:back`
+- Règles Firestore · `npm run firebase:deploy:rules`
 
-Back<br>
-`npm run build:back`<br>
-`npm run firebase:deploy:back`
+Pour publier la synchronisation du catalogue, déploie les règles Firestore, puis le backend et enfin le front.
 
-La fonction utilise son identité Google Cloud pour accéder à Firestore.
-
-Lors du build du front, il faut que le fichier .env.production soit buildé également. ViteJS s'en occupe pour nous.
+Après le déploiement, ouvre [mainecoorse.web.app](https://mainecoorse.web.app) dans Brave et vérifie l’affichage d’une recette et des courses.
 
 ## Environnements
 Voir Notes Apple

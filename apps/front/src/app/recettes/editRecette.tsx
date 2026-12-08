@@ -4,10 +4,10 @@ import { Autocomplete, Button, Chip, IconButton, TextField, Typography } from '@
 import { DeleteForeverRounded, DeleteRounded, SaveAsRounded } from '@mui/icons-material';
 import { FieldArray, withFormik } from 'formik';
 import * as yup from 'yup';
-import React, { Fragment, useContext, useEffect, useRef, useState } from 'react';
+import React, { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ArticleList, ISnackbar, ItemBase, RecetteTags } from '@shared-interfaces/items';
 import { DialogConfirmation } from '@components/dialogs/dialog-confirmation/dialog-confirmation';
-import { configAxios } from '@shared/hooks/axios.config';
+import { configAxios, useCatalogRefresh } from '@shared/hooks/axios.config';
 import { SnackbarContext } from '@app/app';
 import { RefetchFunction } from 'axios-hooks';
 import { urlTest } from '@shared/utils/url.utils';
@@ -30,7 +30,7 @@ export const EditRecette = (): React.JSX.Element => {
 
   // eslint-disable-next-line no-empty-pattern
   const [{}, removeRecette] = configAxios({ url: 'recettes', method: 'DELETE', manual: true });
-  const [{ data }, fetchArticles] = configAxios({ url: 'articles', method: 'GET', useCache: false });
+  const [{ data }, fetchArticles] = configAxios({ url: 'articles', method: 'GET', manual: true });
 
   const [{ loading }, saveData] = configAxios({
     url: 'recettes',
@@ -57,9 +57,9 @@ export const EditRecette = (): React.JSX.Element => {
     });
   }, [item?.url]);
 
-  useEffect(() => {
-    fetchArticles({ params: { flag } });
-  }, [fetchArticles, flag, setFlag]);
+  const loadArticles = useCallback(() => fetchArticles({ params: { flag } }), [fetchArticles, flag]);
+  useCatalogRefresh(loadArticles);
+  useEffect(() => { void loadArticles().catch(() => {}); }, [loadArticles]);
 
   // Dialog Confirmation
   const [openDialogConfirmation, setOpenDialogConfirmation] = useState(false);

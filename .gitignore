@@ -41,8 +41,10 @@ Thumbs.db
 # Other files
 ui-debug.log
 firebase-debug.log
+firestore-debug.log
 /apps/back/.env.prod
 /apps/back/.env
+/apps/back/.env.dev.local
 
 /apps/front/environments/.env
 /apps/front/environments/.env.production
