@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Put, Query, UseInterceptors } from '@nestjs/common';
 
 import { DiversService } from './divers/divers.service';
-import { Days, ItemBase } from '@shared-interfaces/items';
+import { CalendarDayView, CalendarItem } from '../firestore/firestore.documents';
 import { ReqInterceptor } from '../../shared/interceptor.service';
 import { DaysService } from './days/days.service';
 import { DiversDto } from './divers/divers.dto';
@@ -14,12 +14,12 @@ export class CalendarController {
 
   // DIVERS CONTROLLER
   @Get('divers')
-  getCalendarItems(): Promise<ItemBase[]> {
+  getCalendarItems(): Promise<CalendarItem[]> {
     return this._diversService.getCalendarDiversItems();
   }
 
   @Put('divers')
-  putCalendarItems(@Body() divers: DiversDto): Promise<ItemBase[]> {
+  putCalendarItems(@Body() divers: DiversDto): Promise<CalendarItem[]> {
     return this._diversService.putCalendarDiversItem(divers);
   }
 
@@ -30,12 +30,12 @@ export class CalendarController {
 
   // DAYS CONTROLLER
   @Get('days')
-  getCalendarDays(): Promise<Days[]> {
+  getCalendarDays(): Promise<CalendarDayView[]> {
     return this._daysService.getCalendarDays();
   }
 
   @Put('days')
-  putCalendarDays(@Body() days: DaysDto): Promise<Days[]> {
+  putCalendarDays(@Body() days: DaysDto): Promise<CalendarDayView[]> {
     return this._daysService.putCalendarDay(days);
   }
 

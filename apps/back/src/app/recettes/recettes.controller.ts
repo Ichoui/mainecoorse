@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Post, Put, Query, UseInterceptors } from '@nestjs/common';
 
 import { RecettesService } from './recettes.service';
-import { ItemBase } from '@shared-interfaces/items';
+import { RecetteView } from '../firestore/firestore.documents';
 import { ReqInterceptor } from '../../shared/interceptor.service';
 import { RecettesCreateDto } from './recettes.dto';
 
@@ -11,7 +11,7 @@ export class RecettesController {
   constructor(private readonly _recettesService: RecettesService) {}
 
   @Get()
-  getRecettes(): Promise<ItemBase[]> {
+  getRecettes(): Promise<RecetteView[]> {
     return this._recettesService.getRecettes();
   }
 

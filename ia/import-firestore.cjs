@@ -144,7 +144,8 @@ async function compareApi({ tables, articles, recettes }) {
     const { id, label, tags, url } = articles.get(row.articleId);
     return { id, label, tags, url, quantity: row.quantity, purchased: row.purchased };
   });
-  expectEqual(sortCourses(JSON.parse(responses.get('courses'))), sortCourses(courses), 'courses');
+  const capturedCourses = JSON.parse(responses.get('courses'));
+  expectEqual(sortCourses(capturedCourses), sortCourses(courses), 'courses');
   expectEqual(responses.get('notes'), tables.notes.find(row => row.oneId === 1).notes, 'notes');
   expectRows('settings', settings);
   expectEqual(responses.get('settings/flag'), settings.flag, 'settings/flag');
@@ -169,7 +170,12 @@ async function compareApi({ tables, articles, recettes }) {
       order.set(id, current);
     }
   }
-  return order;
+  const remainingCourses = courses.map((course, index) => ({ course, id: tables.courses[index].id }));
+  const courseOrder = capturedCourses.map(course => {
+    const index = remainingCourses.findIndex(row => isDeepStrictEqual(row.course, course));
+    return remainingCourses.splice(index, 1)[0].id;
+  });
+  return { recipeOrder: order, courseOrder };
 }
 
 async function listDocuments(request, table) {
@@ -203,7 +209,7 @@ async function main() {
     throw new Error('Utiliser --dry-run, --apply ou --verify');
   }
   const snapshot = await readSnapshot();
-  const recipeOrder = await compareApi(snapshot);
+  const { recipeOrder, courseOrder } = await compareApi(snapshot);
   const token = await firebaseCliToken();
 
   async function request(path, body) {
@@ -226,6 +232,7 @@ async function main() {
     .filter(([table]) => table !== 'settings' && table !== 'notes')
     .map(([table, data]) => [table, { next: Math.max(data.sequence.nextValue, (data.maxId ?? 0) + 1) }]));
   expected._recipeOrder = recipeOrder;
+  expected._courseOrder = new Map([['1', { ids: courseOrder }]]);
 
   if (mode !== '--dry-run') await confirmClientRules(Object.keys(expected));
   const writes = [];

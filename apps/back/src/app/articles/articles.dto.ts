@@ -1,4 +1,4 @@
-import { IsArray, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsBoolean, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
 import { ItemType, Tags } from '@shared-interfaces/items';
 import { EFlags } from '@shared-interfaces/flags';
 
@@ -31,6 +31,10 @@ export class ArticlesCreateDto {
   @IsNotEmpty()
   @IsArray()
   tags: string[] | Tags[];
+
+  @IsOptional()
+  @IsBoolean()
+  approved?: boolean | null;
 }
 
 export class ArticlesUpdateDto extends ArticlesCreateDto {}

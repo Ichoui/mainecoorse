@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Post, Put, Query, UseInterceptors } from '@nestjs/common';
 
 import { ArticlesService } from './articles.service';
-import { ItemBase } from '@shared-interfaces/items';
+import { ArticleDocument } from '../firestore/firestore.documents';
 import { ReqInterceptor } from '../../shared/interceptor.service';
 import { ArticlesCreateDto, ArticlesUpdateDto } from './articles.dto';
 import { EFlags } from '@shared-interfaces/flags';
@@ -12,7 +12,7 @@ export class ArticlesController {
   constructor(private readonly _articlesService: ArticlesService) {}
 
   @Get()
-  getArticles(@Query() params?: { flag: EFlags }): Promise<ItemBase[]> {
+  getArticles(@Query() params?: { flag: EFlags }): Promise<ArticleDocument[]> {
     return this._articlesService.getArticles(params);
   }
 

@@ -14,7 +14,7 @@
         "outputPath": "dist/apps/back",
         "main": "apps/back/src/main.ts",
         "tsConfig": "apps/back/tsconfig.app.json",
-        "assets": ["apps/back/src/package.json"],
+        "assets": ["apps/back/src/package.json", "apps/back/src/.env.mainecoorse"],
         "isolatedConfig": true,
         "webpackConfig": "apps/back/webpack.config.js"
       },

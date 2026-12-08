@@ -83,6 +83,12 @@ Les règles Firestore ont été déployées avant l’import. L’accès client 
 - Retirer ensuite l’initialisation TypeORM, les entités et repositories SQL devenus inutiles, la configuration PostgreSQL et les dépendances `pg`, `typeorm` et `@nestjs/typeorm` des manifestes concernés. Nettoyer les références SQL du déploiement et des variables d’exécution après avoir vérifié leurs autres usages.
 - Noter les bugs et améliorations hors migration dans `ia/TODO.md` pour une passe ultérieure.
 
+### Backend migré
+
+NestJS conserve les routes `/mc` et accède aux collections via Firebase Admin. Les écritures multi-documents passent par des transactions. Les documents techniques préservent les prochains IDs et l’ordre observé des ingrédients et des courses. Les dépendances SQL ont été retirées de l’application. Le script d’archive sous `ia/` utilise le client `psql`.
+
+La Cloud Function est préparée pour Node.js 22, version déjà déclarée à la racine. Son ancien runtime Node.js 18 a atteint la fin de prise en charge des mises à jour. [Calendrier des runtimes Google Cloud](https://docs.cloud.google.com/functions/docs/runtime-support).
+
 ## 5. Basculer et vérifier
 
 - Utiliser l’instantané déjà rapproché à l’import. Le projet est inactif, donc la bascule ne prévoit ni pause applicative, ni deuxième export, ni synchronisation d’écarts.

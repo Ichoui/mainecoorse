@@ -2,7 +2,7 @@ import { Body, Controller, Get, Put, UseInterceptors } from '@nestjs/common';
 
 import { SettingsService } from './settings.service';
 import { ReqInterceptor } from '../../shared/interceptor.service';
-import { SettingsEntity } from './settings.entity';
+import { SettingsDocument } from '../firestore/firestore.documents';
 import { EFlags } from '@shared-interfaces/flags';
 import { SettingsDto } from './settings.dto';
 
@@ -12,7 +12,7 @@ export class SettingsController {
   constructor(private readonly _settingsService: SettingsService) {}
 
   @Get()
-  generalSettings(): Promise<SettingsEntity> {
+  generalSettings(): Promise<SettingsDocument> {
     return this._settingsService.generalSettings();
   }
 

@@ -1,85 +1,66 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ItemBase, ItemType } from '@shared-interfaces/items';
-import { InjectRepository } from '@nestjs/typeorm';
-import { ArticlesEntity } from './articles.entity';
-import { Repository } from 'typeorm';
-import { ArticlesCreateDto, ArticlesUpdateDto } from './articles.dto';
-import { DiversService } from '../calendar/divers/divers.service';
-import { DaysService } from '../calendar/days/days.service';
-import { CoursesService } from '../courses/courses.service';
+import { EFlags } from '@shared-interfaces/flags';
+import { ItemType } from '@shared-interfaces/items';
+import { ArticleDocument } from '../firestore/firestore.documents';
+import { FirestoreStore } from '../firestore/firestore.store';
 import { RecetteArticleService } from '../recette-article/recette-article.service';
 import { SettingsService } from '../settings/settings.service';
-import { EFlags } from '@shared-interfaces/flags';
+import { ArticlesCreateDto, ArticlesUpdateDto } from './articles.dto';
 
 @Injectable()
 export class ArticlesService {
   constructor(
-    @InjectRepository(ArticlesEntity) private _articlesEntityRepository: Repository<ArticlesEntity>,
-    private _settingsService: SettingsService,
-    private _diversService: DiversService,
-    private _daysService: DaysService,
-    private _coursesService: CoursesService,
-    private _recettesArticleService: RecetteArticleService,
+    private readonly store: FirestoreStore,
+    private readonly settings: SettingsService,
+    private readonly recipeArticles: RecetteArticleService,
   ) {}
 
-  async getArticles(params?: { flag: EFlags }): Promise<ItemBase[]> {
-    const settings = await this._settingsService.generalSettings();
-    let where;
-    if (params?.flag) {
-      if (params.flag === EFlags.QCOCCITAN) {
-        // On renvoie tout quand qcoccitan
-        where = [{ flag: EFlags.QCOCCITAN }, { flag: EFlags.QUEBEC }, { flag: EFlags.OCCITAN }];
-      } else {
-        // On prend juste le param donné, car c'est strict
-        where = params;
-      }
-    } else {
-      where = this._settingsService.whereClause(settings);
-    }
+  async getArticles(params?: { flag: EFlags }): Promise<ArticleDocument[]> {
+    const settings = await this.settings.generalSettings();
+    const flags = params?.flag === EFlags.QCOCCITAN
+      ? [EFlags.QCOCCITAN, EFlags.QUEBEC, EFlags.OCCITAN]
+      : params?.flag ? [params.flag] : this.settings.flags(settings);
+    const articles = await this.store.find('articles', 'flag', 'in', flags);
+    return articles.sort((a, b) => a.id - b.id);
+  }
 
-    const query = this._articlesEntityRepository.find({
-      order: { id: 'ASC' },
-      where,
+  async postArticle(input: ArticlesCreateDto): Promise<void> {
+    const { label, description = null, flag, url = null, tags, approved = null } = input;
+    await this.store.transaction(async tx => {
+      const [id] = await this.store.allocate(tx, [{ collection: 'articles', requestedId: input.id ?? undefined }]);
+      tx.create(this.store.doc('articles', id), {
+        id, label, description, flag, url, tags, approved, itemType: ItemType.ARTICLE,
+      });
     });
-
-    if (!query) {
-      throw new NotFoundException('Aucun article listé');
-    }
-    return query;
   }
 
-  async postArticle(articles: ArticlesCreateDto): Promise<void> {
-    const entity = this._articlesEntityRepository.create({ ...articles, itemType: ItemType.ARTICLE });
-    if (!entity) {
-      throw new NotFoundException("Impossible de créer l'article");
-    }
-    await this._articlesEntityRepository.save(entity);
-  }
-
-  async putArticle(id: number, articles: ArticlesUpdateDto): Promise<void> {
-    const entity = await this._articlesEntityRepository.findOneBy({ id });
-    if (!entity) {
-      throw new NotFoundException("Impossible d'éditer l'article");
-    }
-    await this._articlesEntityRepository.update({ id }, { ...articles });
+  async putArticle(id: number, input: ArticlesUpdateDto): Promise<void> {
+    await this.store.transaction(async tx => {
+      if (!await this.store.get('articles', id, tx)) throw new NotFoundException("Impossible d'éditer l'article");
+      const { label, description, itemType, flag, url, tags, approved } = input;
+      tx.update(this.store.doc('articles', id), { label, description, itemType, flag, url, tags, approved });
+    });
   }
 
   async removeArticle(id: number): Promise<void> {
-    const entity = await this._articlesEntityRepository.findOneBy({ id });
-    if (!entity) {
-      throw new NotFoundException("Impossible de supprimer l'article");
-    }
+    await this.store.transaction(async tx => {
+      if (!await this.store.get('articles', id, tx)) throw new NotFoundException("Impossible de supprimer l'article");
 
-    const existInDivers = await this._diversService.removeForbiddenIfExisting(id, ItemType.ARTICLE);
-    const existInDays = await this._daysService.removeForbiddenIfExisting(id, ItemType.ARTICLE);
-    const existInCourses = await this._coursesService.removeForbiddenIfExisting(id);
-    const existInRecettes = await this._recettesArticleService.removeForbiddenIfExisting(id);
-
-    if (!!existInDivers || !!existInDays || !!existInCourses || !!existInRecettes) {
-      const existIn = [existInDivers, existInDays, existInCourses, existInRecettes].filter(item => !!item);
-      throw new ForbiddenException(`Article utilisé dans ${existIn.join(', ')}`);
-    }
-
-    await this._articlesEntityRepository.remove(entity);
+      const articleId = Number(id);
+      const [divers, days, courses, recipes] = await Promise.all([
+        this.store.find('divers', 'articleId', '==', articleId, tx),
+        this.store.find('days', 'articleId', '==', articleId, tx),
+        this.store.find('courses', 'articleId', '==', articleId, tx),
+        this.recipeArticles.describeReferences(articleId, tx),
+      ]);
+      const uses = [
+        divers.length && 'calendrier (divers)',
+        days.length && 'calendrier (jours)',
+        courses.length && 'courses',
+        recipes,
+      ].filter(Boolean);
+      if (uses.length) throw new ForbiddenException(`Article utilisé dans ${uses.join(', ')}`);
+      tx.delete(this.store.doc('articles', id));
+    });
   }
 }

@@ -1,29 +1,26 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { NotesEntity } from './notes.entity';
-import { Repository } from 'typeorm';
+import { FirestoreStore } from '../firestore/firestore.store';
 import { NotesDto } from './notes.dto';
 
 @Injectable()
 export class NotesService {
-  constructor(@InjectRepository(NotesEntity) private _notesEntityRepository: Repository<NotesEntity>) {}
+  constructor(private readonly store: FirestoreStore) {}
 
-  async getNotes(): Promise<string> {
-    const entity: NotesEntity = await this._notesEntityRepository.findOne({ where: { oneId: 1 } });
-    if (!entity) {
-      const createEntity = this._notesEntityRepository.create({ oneId: 1, notes: '' });
-      return this._notesEntityRepository.save(createEntity).then(() => '');
-    } else {
-      return manageNoteData(entity);
-    }
+  async getNotes(): Promise<string | undefined> {
+    const current = await this.store.get('notes', 1);
+    if (current) return current.notes || undefined;
+
+    return this.store.transaction(async tx => {
+      const note = await this.store.get('notes', 1, tx);
+      if (note) return note.notes || undefined;
+
+      tx.create(this.store.doc('notes', 1), { oneId: 1, notes: '' });
+      return '';
+    });
   }
 
-  async postNotes(notesDto: NotesDto): Promise<string> {
-    const entity: NotesEntity = this._notesEntityRepository.create({ oneId: 1, ...notesDto });
-    return this._notesEntityRepository.save(entity).then(e => manageNoteData(e));
+  async postNotes({ notes }: NotesDto): Promise<string | undefined> {
+    await this.store.doc('notes', 1).set({ oneId: 1, notes });
+    return notes || undefined;
   }
-}
-
-function manageNoteData(e: NotesEntity): string {
-  return e.notes.length > 0 ? e.notes : undefined;
 }

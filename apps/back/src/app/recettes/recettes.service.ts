@@ -1,115 +1,101 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ItemBase, ItemType } from '@shared-interfaces/items';
-import { RecettesCreateDto, RecettesUpdateDto } from './recettes.dto';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { RecettesEntity } from './recettes.entity';
-import { DiversService } from '../calendar/divers/divers.service';
-import { DaysService } from '../calendar/days/days.service';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ItemType } from '@shared-interfaces/items';
+import { RecetteView } from '../firestore/firestore.documents';
+import { FirestoreStore } from '../firestore/firestore.store';
 import { RecetteArticleService } from '../recette-article/recette-article.service';
 import { SettingsService } from '../settings/settings.service';
+import { RecettesCreateDto, RecettesUpdateDto } from './recettes.dto';
 
 @Injectable()
 export class RecettesService {
   constructor(
-    @InjectRepository(RecettesEntity) private _recettesEntityRepository: Repository<RecettesEntity>,
-    private _settingsService: SettingsService,
-    private _diversService: DiversService,
-    private _daysService: DaysService,
-    private _recetteArticleService: RecetteArticleService,
+    private readonly store: FirestoreStore,
+    private readonly recipeArticles: RecetteArticleService,
+    private readonly settings: SettingsService,
   ) {}
 
-  async getRecettes(): Promise<ItemBase[]> {
-    const settings = await this._settingsService.generalSettings();
-    const where = this._settingsService.whereClause(settings);
-    const query: ItemBase[] = await this._recettesEntityRepository
-      .find({
-        relations: ['recetteArticle.article'],
-        order: { id: 'ASC' },
-        where,
-      })
-      .then(query => {
-        return query.map(recette => {
-          const articlesList = recette.recetteArticle.map(ra => ({
-            id: ra.article.id,
-            url: ra.article.url,
-            quantity: ra.quantity,
-            label: ra.article.label,
-          }));
-          delete recette.recetteArticle;
-          return {
-            ...recette,
-            articlesList,
-          };
-        });
-      });
-
-    if (!query) {
-      throw new NotFoundException('Aucune recette listée');
-    }
-    return query;
+  async getRecettes(): Promise<RecetteView[]> {
+    const settings = await this.settings.generalSettings();
+    const recipes = await this.store.find('recettes', 'flag', 'in', this.settings.flags(settings));
+    return this.recipeArticles.withIngredients(recipes.sort((a, b) => a.id - b.id), 'catalog');
   }
 
-  async postRecette(recette: RecettesCreateDto): Promise<void> {
-    const entity = this._recettesEntityRepository.create({
-      ...recette,
-      itemType: ItemType.RECETTE,
-      articlesList: recette.articlesList.map(a => a.id),
+  async postRecette(input: RecettesCreateDto): Promise<void> {
+    const { label, description = null, link = null, complements = null, url = null, tags, flag, approved = null } = input;
+    await this.store.transaction(async tx => {
+      await this.recipeArticles.checkIngredients(input.articlesList, tx);
+      const [id, firstLink] = await this.store.allocate(tx, [
+        { collection: 'recettes', requestedId: input.id ?? undefined },
+        { collection: 'recetteArticle', count: input.articlesList.length },
+      ]);
+      tx.create(this.store.doc('recettes', id), {
+        id, label, description, link, complements, url, tags, flag, approved, itemType: ItemType.RECETTE,
+        articlesList: input.articlesList.map(article => Number(article.id)),
+      });
+      input.articlesList.forEach((article, index) => {
+        const linkId = firstLink + index;
+        tx.create(this.store.doc('recetteArticle', linkId), {
+          id: linkId, articleId: Number(article.id), recetteId: id, quantity: article.quantity,
+        });
+      });
     });
-
-    if (!entity) {
-      throw new NotFoundException('Impossible de créer la recette');
-    }
-    let recetteId: number;
-    await this._recettesEntityRepository
-      .save(entity)
-      .then(res => res.id)
-      .then(id => {
-        recetteId = id;
-        return this._recetteArticleService.upsertRecetteArticleRelation(recetteId, recette.articlesList);
-      })
-      .catch(() => {
-        this.removeRecette(recetteId);
-        throw new BadRequestException('Il est arrivé malheur à la relation Recette-Article en création...');
-      });
   }
 
-  async putRecette(id: number, recette: RecettesUpdateDto): Promise<void> {
-    const entity = await this._recettesEntityRepository.findOneBy({ id });
-    if (!entity) {
-      throw new NotFoundException("Impossible d'éditer la recette");
-    }
+  async putRecette(id: number, input: RecettesUpdateDto): Promise<void> {
+    await this.store.transaction(async tx => {
+      if (!await this.store.get('recettes', id, tx)) throw new NotFoundException("Impossible d'éditer la recette");
+      const recipeId = Number(id);
+      const [existing] = await Promise.all([
+        this.store.find('recetteArticle', 'recetteId', '==', recipeId, tx),
+        this.recipeArticles.checkIngredients(input.articlesList, tx),
+      ]);
+      const ingredients = new Map(input.articlesList.map(article => [Number(article.id), article]));
+      const existingIds = new Set(existing.map(article => article.articleId));
+      const added = [...ingredients.entries()].filter(([articleId]) => !existingIds.has(articleId));
+      const [firstLink] = await this.store.allocate(tx, [{ collection: 'recetteArticle', count: added.length }]);
+      const order: number[] = [];
 
-    await this._recetteArticleService
-      .upsertRecetteArticleRelation(id, recette.articlesList, true)
-      .then(articlesList => this._recettesEntityRepository.update({ id }, { ...recette, articlesList }))
-      .catch(err => {
-        throw new BadRequestException('Il est arrivé malheur à la relation Recette-Article en édition...', {
-          cause: err,
+      for (const relation of existing.sort((a, b) => a.id - b.id)) {
+        const reference = this.store.doc('recetteArticle', relation.id);
+        const article = ingredients.get(relation.articleId);
+        if (article) {
+          tx.update(reference, { quantity: article.quantity });
+          order.push(relation.id);
+        } else {
+          tx.delete(reference);
+        }
+      }
+
+      added.forEach(([articleId, article], index) => {
+        const linkId = firstLink + index;
+        tx.create(this.store.doc('recetteArticle', linkId), {
+          id: linkId, articleId, recetteId: recipeId, quantity: article.quantity,
         });
+        order.push(linkId);
       });
+
+      const { label, description, link, complements, url, tags, flag, approved, itemType } = input;
+      tx.update(this.store.doc('recettes', id), {
+        label, description, link, complements, url, tags, flag, approved, itemType, articlesList: order,
+      });
+      tx.delete(this.store.doc('_recipeOrder', id));
+    });
   }
 
   async removeRecette(id: number): Promise<void> {
-    const entity: RecettesEntity = await this._recettesEntityRepository.findOne({
-      relations: ['recetteArticle.article'],
-      where: { id },
+    await this.store.transaction(async tx => {
+      if (!await this.store.get('recettes', id, tx)) throw new NotFoundException('Impossible de supprimer la recette');
+      const recipeId = Number(id);
+      const [divers, days, links] = await Promise.all([
+        this.store.find('divers', 'recetteId', '==', recipeId, tx),
+        this.store.find('days', 'recetteId', '==', recipeId, tx),
+        this.store.find('recetteArticle', 'recetteId', '==', recipeId, tx),
+      ]);
+      const uses = [divers.length && 'calendrier (divers)', days.length && 'calendrier (jours)'].filter(Boolean);
+      if (uses.length) throw new ForbiddenException(`Recette utilisée dans ${uses.join(', ')}`);
+      for (const link of links) tx.delete(this.store.doc('recetteArticle', link.id));
+      tx.delete(this.store.doc('_recipeOrder', id));
+      tx.delete(this.store.doc('recettes', id));
     });
-
-    if (!entity) {
-      throw new NotFoundException('Impossible de supprimer la recette');
-    }
-    // Test first if used in divers / days calendar...
-    const existInDivers = await this._diversService.removeForbiddenIfExisting(id, ItemType.RECETTE);
-    const existInDays = await this._daysService.removeForbiddenIfExisting(id, ItemType.RECETTE);
-
-    if (!!existInDivers || !!existInDays) {
-      const existIn = [existInDivers, existInDays].filter(item => !!item);
-      throw new ForbiddenException(`Recette utilisée dans ${existIn.join(', ')}`);
-    }
-    // ... then remove relations and then remove entity
-    await this._recetteArticleService
-      .removeRecetteArticleRelation(entity.id)
-      .then(() => this._recettesEntityRepository.remove(entity));
   }
 }

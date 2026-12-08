@@ -1,60 +1,52 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { SettingsEntity } from './settings.entity';
 import { EFlags } from '@shared-interfaces/flags';
+import { SettingsDocument } from '../firestore/firestore.documents';
+import { FirestoreStore } from '../firestore/firestore.store';
 import { SettingsDto } from './settings.dto';
 
 @Injectable()
 export class SettingsService {
-  constructor(@InjectRepository(SettingsEntity) private _settingsEntityRepository: Repository<SettingsEntity>) {}
+  constructor(private readonly store: FirestoreStore) {}
 
-  async generalSettings(): Promise<SettingsEntity> {
-    const entity = await this._settingsEntityRepository.findOne({ where: { settingsId: 1 } });
-    if (!entity) {
-      const createEntity = this._settingsEntityRepository.create({
-        settingsId: 1,
-        flag: EFlags.QCOCCITAN,
-        strict: false,
-      });
-      return this._settingsEntityRepository.save(createEntity);
-    }
-    return entity;
+  async generalSettings(): Promise<SettingsDocument> {
+    const current = await this.store.get('settings', 1);
+    if (current) return current;
+
+    return this.store.transaction(async tx => {
+      const settings = await this.store.get('settings', 1, tx);
+      if (settings) return settings;
+
+      const defaults = { settingsId: 1, flag: EFlags.QCOCCITAN, strict: false };
+      tx.create(this.store.doc('settings', 1), defaults);
+      return defaults;
+    });
   }
 
   async getFlag(): Promise<EFlags> {
-    const entity = await this._settingsEntityRepository.findOne({ where: { settingsId: 1 } });
-    if (!entity) {
-      throw new NotFoundException('Flagblem...');
-    }
-    return entity.flag;
+    const settings = await this.store.get('settings', 1);
+    if (!settings) throw new NotFoundException('Flagblem...');
+    return settings.flag;
   }
 
   async updateFlag(settings: SettingsDto): Promise<void> {
-    await this._settingsEntityRepository.update({ settingsId: 1 }, { flag: settings.flag }).catch(() => {
-      throw new Error('Le flag ne peut pas être mis à jour');
-    });
+    await this.update({ flag: settings.flag });
   }
 
   async updateStrict(settings: SettingsDto): Promise<void> {
-    await this._settingsEntityRepository.update({ settingsId: 1 }, { strict: settings.strict }).catch(() => {
-      throw new Error('Le mode strict ne peut pas être mis à jour');
-    });
+    await this.update({ strict: settings.strict });
   }
 
-  whereClause(settings: SettingsEntity): any[] {
-    let where;
-    if (settings.strict) {
-      where = [{ flag: settings.flag }];
-    } else {
-      if (settings.flag === EFlags.QUEBEC) {
-        where = [{ flag: EFlags.QCOCCITAN }, { flag: EFlags.QUEBEC }];
-      } else if (settings.flag === EFlags.OCCITAN) {
-        where = [{ flag: EFlags.QCOCCITAN }, { flag: EFlags.OCCITAN }];
-      } else {
-        where = [{ flag: EFlags.QCOCCITAN }, { flag: EFlags.QUEBEC }, { flag: EFlags.OCCITAN }];
-      }
+  flags(settings: SettingsDocument): EFlags[] {
+    if (settings.strict) return [settings.flag];
+    if (settings.flag === EFlags.QUEBEC || settings.flag === EFlags.OCCITAN) {
+      return [EFlags.QCOCCITAN, settings.flag];
     }
-    return where;
+    return [EFlags.QCOCCITAN, EFlags.QUEBEC, EFlags.OCCITAN];
+  }
+
+  private async update(fields: Partial<SettingsDocument>): Promise<void> {
+    await this.store.transaction(async tx => {
+      if (await this.store.get('settings', 1, tx)) tx.update(this.store.doc('settings', 1), fields);
+    });
   }
 }

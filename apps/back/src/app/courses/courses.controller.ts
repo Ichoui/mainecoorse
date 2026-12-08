@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, UseInterceptors } from '@nestjs/common';
 
 import { CoursesService } from './courses.service';
-import { CoursesArticleList } from '@shared-interfaces/items';
+import { CourseView } from '../firestore/firestore.documents';
 import { ReqInterceptor } from '../../shared/interceptor.service';
 import { CoursesPostDto, CoursesPurchasedDto, CoursesQuantityDto } from './courses.dto';
 
@@ -11,7 +11,7 @@ export class CoursesController {
   constructor(private readonly _coursesService: CoursesService) {}
 
   @Get()
-  getCourses(): Promise<CoursesArticleList[]> {
+  getCourses(): Promise<CourseView[]> {
     return this._coursesService.getCourses();
   }
 
@@ -31,7 +31,7 @@ export class CoursesController {
   }
 
   @Delete()
-  removeArticles(): Promise<CoursesArticleList[]> {
+  removeArticles(): Promise<CourseView[]> {
     return this._coursesService.removeArticles();
   }
 }

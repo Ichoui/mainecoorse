@@ -12,7 +12,7 @@ Lancer le projet avec npm les commandes basiques :
 - npm run start:front
 - npm run start:back
 
-Le back doit avoir la base de donnée installée pour fonctionner.
+Le backend utilise Firestore via Firebase Admin. Pour le lancer localement, utiliser les identifiants Google Application Default Credentials ou définir `FIRESTORE_EMULATOR_HOST` pour un émulateur.
 
 ## Journal de Debug GCP
 
@@ -22,27 +22,6 @@ Menu > Journaux > Explorateur de journaux
 Permet de voir tous logs d'erreur via GCP
 
 A noter : URL trouvable depuis l'interface Firebase Functions, en cliquant sur la fonction !
-
-## PostgreSQL
-###
-Installer PgAdmin4 et postgresql sur la machine
-Créer l'utilisateur postgres
-Créer la base de données mainecoorse, en host mettre 127.0.0.1 et le password lié à postgres qu'on retrouve dans les fichiers .env.
-Importer une BDD existante, dans le Drive.
-
-
-### Tester la base de prod sans proxy
-
-Depuis le fichier .env, il faut remplacer les logins et le host équivalent à la prod, mais pas le mode
-
-### Backup / Restauration de Bdd depuis pgAdmin4
-
-On extrait la bdd de manière récurrente
-
-- Clic droit sur le nom de bdd > Backup : Nom du fichier, pas d'options.
-  
-On peut restaurer la bdd comme ceci :
-- Clic droit sur le nom de la bdd à restaurer > Restore : Nom du fichier, options [Queries: Clean Before Restore]
 
 ## NPM Packages
 
@@ -64,7 +43,7 @@ Back<br>
 `npm run build:back`<br>
 `npm run firebase:deploy:back`
 
-Lors du build du back, il faut que le fichier .env.prod soit envoyé dans '/dist/apps/back' et soit appelé _.env_. On le fait à la main via un script.
+La fonction utilise son identité Google Cloud pour accéder à Firestore.
 
 Lors du build du front, il faut que le fichier .env.production soit buildé également. ViteJS s'en occupe pour nous.
 

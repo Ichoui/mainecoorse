@@ -1,15 +1,14 @@
 import { Module } from '@nestjs/common';
 import { DiversService } from './divers/divers.service';
 import { CalendarController } from './calendar.controller';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { DiversEntity } from './divers/divers.entity';
 import { DaysService } from './days/days.service';
-import { DaysEntity } from './days/days.entity';
+import { RecetteArticleModule } from '../recette-article/recette-article.module';
+import { CalendarItemsService } from './calendar-items.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([DiversEntity]), TypeOrmModule.forFeature([DaysEntity])],
+  imports: [RecetteArticleModule],
   controllers: [CalendarController],
-  providers: [DiversService, DaysService],
+  providers: [DiversService, DaysService, CalendarItemsService],
   exports: [DiversService, DaysService],
 })
 export class CalendarModule {}

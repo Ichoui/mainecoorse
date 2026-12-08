@@ -10,12 +10,12 @@ export class NotesController {
   constructor(private readonly _notesService: NotesService) {}
 
   @Get()
-  getNotes(): Promise<string> {
+  getNotes(): Promise<string | undefined> {
     return this._notesService.getNotes();
   }
 
   @Post()
-  postNotes(@Body() notes: NotesDto): Promise<string> {
+  postNotes(@Body() notes: NotesDto): Promise<string | undefined> {
     return this._notesService.postNotes(notes);
   }
 }

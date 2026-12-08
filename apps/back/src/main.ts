@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { Logger, NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import express, { json, urlencoded } from 'express';
@@ -15,7 +16,7 @@ const server = express();
 async function createServer(server: Express | NestApplicationOptions) {
   const cors = {
     // https://github.com/expressjs/cors#configuration-options
-    origin: [process.env.DB_HOST, 'http://localhost:1418', process.env.FRONT_URL, 'http://localhost:5000'],
+    origin: [process.env.FRONT_URL ?? 'https://mainecoorse.web.app', 'http://localhost:1418', 'http://localhost:5000'],
     methods: ['GET', 'PUT', 'POST', 'DELETE', 'OPTIONS'],
   };
   let options: NestApplicationOptions;
