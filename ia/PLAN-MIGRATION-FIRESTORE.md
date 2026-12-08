@@ -67,8 +67,14 @@ Le catalogue courant expose 220 des 260 articles et 60 des 65 recettes. La varia
 ## 3. Importer l’intégralité dans Firestore
 
 - Partir d’une collection par table pour les huit modèles recensés. Convertir chaque clé primaire en ID de document déterministe et conserver sa valeur numérique dans les données et les réponses API. Garder les quantités, les références, les valeurs nulles, les tableaux, l’ordre des tableaux stockés et chaque ligne distincte. Conserver `recettes.articlesList` à l’import et reconstruire sa projection HTTP à partir de `recetteArticle` et des articles comme aujourd’hui.
-- Écrire le script ponctuel sous `ia/` avec Firebase Admin, déjà déclaré dans le dépôt. Le script prend l’export SQL comme source et compare son contenu aux captures HTTP. Il propose un mode sans écriture, vérifie le projet et la base ciblés, signale les collisions avec les documents existants et charge les données en lots rejouables. Les identifiants d’accès restent hors des exports.
+- Écrire le script ponctuel sous `ia/`. Le script prend l’export SQL comme source et compare son contenu aux captures HTTP. Il propose un mode sans écriture, vérifie le projet et la base ciblés, signale les collisions avec les documents existants et charge les données en lots rejouables. Les identifiants d’accès restent hors des exports.
 - Relire les documents importés et comparer chaque collection à l’instantané source par nombre, identifiant et contenu. Vérifier les références et les quantités des ingrédients, les entrées du calendrier, l’état des courses, les notes et les réglages. Consigner tout écart et valider la couverture intégrale avant de modifier l’accès aux données dans l’application.
+
+### Import réalisé
+
+`node ia/import-firestore.cjs --apply` utilise l’API REST Firestore et la session Firebase CLI existante. Les huit collections ont été relues après écriture et les 586 lignes correspondent à l’export PostgreSQL. Les six compteurs techniques reprennent les séquences SQL. La collection `_recipeOrder` conserve l’ordre des ingrédients observé dans Brave lorsqu’il diffère de l’ordre des clés de liaison.
+
+Les règles Firestore ont été déployées avant l’import. L’accès client à `clientA` et `websocket` est préservé. Les collections migrées et les collections techniques passent par l’accès serveur.
 
 ## 4. Remplacer PostgreSQL dans l’application
 
